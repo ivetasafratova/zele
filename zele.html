@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZELE</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 16px;
+            box-sizing: border-box;
+            color: #333;
+            touch-action: manipulation;
+        }
+
+        h1 {
+            margin: 0 0 8px 0;
+            color: #1e293b;
+            font-size: clamp(1.3rem, 5vw, 1.8rem);
+            text-align: center;
+        }
+
+        .top-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            font-size: 0.95rem;
+            color: #64748b;
+            font-weight: 500;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .jump-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .jump-box input {
+            width: 60px;
+            padding: 4px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+
+        .jump-box button {
+            padding: 5px 10px;
+            font-size: 0.85rem;
+        }
+
+        .scene {
+            width: min(460px, 94vw);
+            height: min(310px, 68vh);
+            min-height: 230px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border-radius: 16px;
+        }
+
+        .card.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card__face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 20px 34px 20px;
+            box-sizing: border-box;
+            border-radius: 16px;
+            text-align: center;
+            font-size: clamp(1rem, 3.8vw, 1.2rem);
+            font-weight: 600;
+            line-height: 1.45;
+            user-select: none;
+            overflow-y: auto;
+        }
+
+        .card__face--front {
+            background-color: #ffffff;
+            color: #1e293b;
+            border: 2px solid #e2e8f0;
+        }
+
+        .card__face--back {
+            background-color: #2563eb;
+            color: #ffffff;
+            transform: rotateY(180deg);
+        }
+
+        .q-badge {
+            position: absolute;
+            top: 12px;
+            left: 16px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            opacity: 0.55;
+        }
+
+        .hint {
+            position: absolute;
+            bottom: 10px;
+            font-size: 0.72rem;
+            font-weight: normal;
+            opacity: 0.65;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            max-width: 94vw;
+        }
+
+        button {
+            padding: 11px 16px;
+            font-size: 0.95rem;
+            border: none;
+            border-radius: 8px;
+            background-color: #1e293b;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        button:hover {
+            background-color: #334155;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        button.secondary {
+            background-color: #e2e8f0;
+            color: #1e293b;
+        }
+
+        button.secondary:hover {
+            background-color: #cbd5e1;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Základy elektrotechniky (ZELE)</h1>
+    
+    <div class="top-bar">
+        <span id="progress">Karta 1 z 140</span>
+        <div class="jump-box">
+            <input type="number" id="jump-input" min="1" max="140" placeholder="č.">
+            <button class="secondary" onclick="jumpToCard()">Přejít</button>
+        </div>
+    </div>
+
+    <div class="scene" id="scene" onclick="flipCard()">
+        <div class="card" id="flashcard">
+            <div class="card__face card__face--front">
+                <span class="q-badge" id="q-num-front"></span>
+                <span id="question-text">Otázka</span>
+                <span class="hint">Ťukni pro otočení nebo přejeď do strany</span>
+            </div>
+            <div class="card__face card__face--back">
+                <span class="q-badge" id="q-num-back"></span>
+                <span id="answer-text">Odpověď</span>
+                <span class="hint">Ťukni pro otočení zpět</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="prevCard()">← Předchozí</button>
+        <button class="secondary" onclick="shuffleCards()">Zamíchat</button>
+        <button class="secondary" onclick="resetOrder()">Seřadit</button>
+        <button onclick="nextCard()">Další →</button>
+    </div>
+
+    <script>
+        const originalCards = [
+            { num: "002", question: "Induktivní jalový výkon můžeme kompenzovat výkonem:", answer: "vhodným kapacitním jalovým výkonem" },
+            { num: "003", question: "Který z materiálu nevede elektrický proud?", answer: "Ideální izolant (např. suché dřevo, porcelán, sklo, čistá guma, teflon, vakuum)" },
+            { num: "004", question: "V třífázové soustavě nn se nulový vodič \"N\" nejčastěji značí barvou?", answer: "Světle modrou barvou" },
+            { num: "005", question: "Při chodu transformátoru naprázdno jsou jeho výkonové ztráty tvořeny především:", answer: "Ztrátami v magnetickém obvodu (jádře)" },
+            { num: "006", question: "Ohmův zákon platí:", answer: "Pro lineární (ohmický) obvod / rezistor (při konstantní teplotě), kde je proud přímo úměrný napětí" },
+            { num: "007", question: "Pulzní měnič napětí se používá zpravidla k (ke)?", answer: "Ke změně velikosti (a případně polarity) stejnosměrného napětí" },
+            { num: "008", question: "Označte správně uvedenou kombinaci vztahů pro výpočet trojfázového činného výkonu souměrného spotřebiče v obvodu harmonického proudu!", answer: "P = √3 US If cosφ = 3 Uf If cosφ" },
+            { num: "009", question: "V jakých jednotkách se udává elektrický náboj?", answer: "V coulombech (C)" },
+            { num: "010", question: "Které z níže uvedených zapojení polovodičových usměrňovačů s odporovou zátěží má největší zvlnění výstupního napětí?", answer: "Jednopulzní (jednocestný) usměrňovač" },
+            { num: "011", question: "Čemu je roven součet úbytků napětí na spotřebičích v uzavřené smyčce?", answer: "Napětí zdroje" },
+            { num: "012", question: "Má při výpočtu odporu vodiče z rozměrů a rezistivity vliv na výsledek tvar průřezu (kruhový, čtvercový, plochý...)?", answer: "Nemá" },
+            { num: "013", question: "Procentní napětí nakrátko uk (%) transformátoru je parametr, který má přímou souvislost s jeho:", answer: "Impedancí nakrátko, resp. úbytkem napětí na impedanci nakrátko při jmenovitém proudu a tím i velikostí zkratového proudu" },
+            { num: "014", question: "Který ze vztahů mezi střední hodnotou stejnosměrného a efektivní hodnotou střídavého harmonického napětí je správný pro případ dvoupulzního neřízeného usměrňovače?", answer: "U = (2√2)/π Uef = 0,9 Uef" },
+            { num: "015", question: "Jaký je vztah mezi vodivostí G a odporem R?", answer: "G = 1/R" },
+            { num: "016", question: "V třífázové soustavě nn se fázový vodič nejčastěji značí barvou?", answer: "Hnědou, černou nebo šedou barvou (v 3f síti typicky L1 hnědá, L2 černá, L3 šedá)" },
+            { num: "017", question: "Střídavý měnič napětí se používá zpravidla k (ke)?", answer: "Ke změně velikosti střídavého napětí" },
+            { num: "018", question: "V jakém poměru jsou velikost činného a jalového výkonu na rezistoru ve střídavém obvodě?", answer: "poměr nelze určit (jalový výkon je nulový)" },
+            { num: "019", question: "Která částice nese záporný náboj?", answer: "Elektron" },
+            { num: "020", question: "Jaké je obvyklé proudové zesílení bipolárních tranzistorů v zapojení se společným emitorem?", answer: "10–500" },
+            { num: "021", question: "V jakých aplikacích se používají tyristory?", answer: "Fázově řízené střídavé měniče napětí, střídače, pulzní měnič ke snižování napětí; v řízených usměrňovačích, regulaci výkonu / otáček motorů a spínání větších výkonů (AC/DC)" },
+            { num: "022", question: "Jaká je obvyklá účinnost moderní uhelné elektrárny?", answer: "cca 40 %" },
+            { num: "023", question: "Co je palivem v jaderném reaktoru VVER?", answer: "Obohacený oxid uraničitý UO2 (obvykle nízkoobohacený uran 235/92 U)" },
+            { num: "024", question: "Proudový chránič zapojený v elektroinstalaci má hlavní funkci?", answer: "Ochrana osob (a zvířat) před úrazem elektrickým proudem a požární ochrana" },
+            { num: "025", question: "Jaká je běžná účinnost monokrystalického fotovoltaického panelu?", answer: "cca 20 %" },
+            { num: "026", question: "Který tvar zápisu okamžité hodnoty střídavého harmonického proudu je správný:", answer: "i = Im sin(ωt)" },
+            { num: "027", question: "Jak se nazývá napětí mezi linkovými vodiči trojfázové napěťové soustavy?", answer: "Sdružené napětí" },
+            { num: "028", question: "Uveďte, jak velká je účinnost transformátoru při jmenovitém zatížení?", answer: "95 – 99,5 %" },
+            { num: "029", question: "Jakou hodnotu předřadného odporu Rp musíme zapojit k žárovce s jmenovitými hodnotami 12 V / 50 mA, abychom ji mohli připojit na napětí zdroje U = 24 V?", answer: "240 Ω ((24 – 12) / 0,05)" },
+            { num: "030", question: "Kirchhoffovy zákony platí:", answer: "Pro všechny elektrické obvody" },
+            { num: "031", question: "V třífázové soustavě nn typu TN-S se ochranný vodič musí značit barvou?", answer: "Zelenožlutou barvou" },
+            { num: "032", question: "Kolik volných elektronů má ideální izolant?", answer: "Nula" },
+            { num: "033", question: "Které z níže uvedených zapojení polovodičových usměrňovačů má nejmenší zvlnění výstupního napětí?", answer: "Vícepulzní / trojfázový usměrňovač (případně usměrňovač s filtračním kondenzátorem / LC filtrem)" },
+            { num: "034", question: "Jak velká je účinnost transformátoru ve stavu nakrátko?", answer: "blízká nule (0 %)" },
+            { num: "035", question: "Neřízené polovodičové usměrňovače jsou kromě jiného tvořeny hlavně ……?", answer: "Polovodičovými usměrňovacími diodami" },
+            { num: "036", question: "Jak lze využívat geotermální teplo k výrobě elektřiny?", answer: "Pomocí geotermálních elektráren – využitím horké vody nebo páry z hlubinných vrtů k pohonu turbíny a generátoru (přímo parou, suchou párou, separací páry nebo binárním cyklem)" },
+            { num: "037", question: "Která odpověď je nejúplnější? Magnetické pole vzniká okolo:", answer: "Nejen okolo pohybujících se elektrických nábojů (elektrického proudu), ale také okolo permanentních magnetů a časově proměnného elektrického pole" },
+            { num: "038", question: "Ve střídavém obvodě je na rezistoru fázový posuv fázoru proudu vůči fázoru napětí:", answer: "nulový (proud a napětí jsou ve fázi)" },
+            { num: "039", question: "Co znamená zkratka TN-S?", answer: "T – uzel zdroje spojen se zemí (terra), N – neživá část spotřebiče spojena s ochranným vodičem (nulována), S – nulový a ochranný vodič jsou oddělené (separované)" },
+            { num: "040", question: "V třífázové soustavě nn typu TN-S:", answer: "jsou vodiče PE a N vedeny odděleně" },
+            { num: "041", question: "Jak se projeví činný výkon u ideálního kondenzátoru (kapacitoru), protékaného harmonickým proudem?", answer: "Střední hodnota činného výkonu je nulová (P = 0) – energii v jedné čtvrtperiodě přijímá a v další vrací zpět do zdroje" },
+            { num: "042", question: "Co nejdříve hrozí při proudovém přetížení elektrického rozvodu (například dvojnásobný proud)?", answer: "Zvyšování teploty (tepelné namáhání) vodičů a prvků, poškození izolace a následně riziko požáru (případně poškození zařízení)" },
+            { num: "043", question: "Jak se nazývá fyzikální veličina, která je dána činným elektrickým výkonem po určitou dobu?", answer: "Elektrická práce (nebo spotřebovaná elektrická energie)" },
+            { num: "044", question: "Jak vznikne souměrná třífázová soustava napětí dvoupólového alternátoru?", answer: "Dvoupólový rotor (magnet nebo elektromagnet) se otáčí rovnoměrnou úhlovou rychlostí uvnitř statoru se třemi stejnými cívkami (vinutími), které jsou po obvodu vzájemně prostorově posunuty o 120°" },
+            { num: "045", question: "Která z níže uvedených jednotek je jednotkou jalového výkonu kapacitního charakteru?", answer: "var" },
+            { num: "046", question: "Jak se nazývá transformátor s galvanickým spojením primárního a sekundárního vinutí?", answer: "Autotransformátor" },
+            { num: "047", question: "Trojfázové výkonové transformátory patří mezi ……?", answer: "Statické elektrické stroje" },
+            { num: "048", question: "Stejnosměrný spotřebič má příkon 4,5 W, přitom jím protéká proud 400 mA. Jaké je na něm napětí?", answer: "U = 11,25 V (U = P/I = 4,5 / 0,4)" },
+            { num: "049", question: "Jakou mezinárodní písmennou zkratkou se označuje střídavý proud?", answer: "AC (Alternating Current)" },
+            { num: "050", question: "Jakými vodiči a s jakým jištěním se u nás nejčastěji provádějí zásuvkové rozvody v obytných místnostech?", answer: "Nejčastěji měděnými vodiči/kabely a jištěním jističem (typicky 16 A, charakteristika B, často doplněným proudovým chráničem)" },
+            { num: "051", question: "Obsahují kapaliny a plyny, které vedou elektrický proud, volné elektrony?", answer: "Ne (iontová vodivost)" },
+            { num: "052", question: "V jakém poměru jsou činný a jalový výkon na ideálním kondenzátoru (kapacitoru) v obvodu střídavého harmonického proudu?", answer: "Činný výkon je nulový (P = 0) a jalový výkon je nenulový (Q = -U I) – poměr P : Q je tedy nula ku nenulovému číslu" },
+            { num: "053", question: "K čemu slouží proudový chránič?", answer: "K odpojení obvodu při vzniku reziduálního (poruchového/unikajícího) proudu" },
+            { num: "054", question: "Ampérmetr s měřícím rozsahem 0-100 mA má vnitřní odpor Ri = 0,18 Ω. Jak velkou hodnotu bočníku (RB = ?) musíme připojit k ampérmetru, abychom zvětšili jeho měřící rozsah na 1 A?", answer: "0,02 Ω (RB = Ri / (n - 1) = 0,18 / (10 - 1))" },
+            { num: "055", question: "Uveďte, co je podle Vás hlavním cílem – výsledkem kompenzace účiníku?", answer: "Snížení jalového proudu a tím i zdánlivého proudu v síti, což vede ke snížení ztrát činného výkonu na vedení" },
+            { num: "056", question: "V třífázové soustavě nízkého napětí typu TN-S má nulový vodič N následující funkci:", answer: "Slouží jako pracovní nulový vodič (pro připojení spotřebičů na fázové napětí 230 V a pro návrat fázových proudů při nesouměrném zatížení)" },
+            { num: "057", question: "Který z níže vyjmenovaných elektrických motorů je nejčastější pro pohon strojů v průmyslových aplikacích:", answer: "Trojfázový asynchronní motor s kotvou nakrátko" },
+            { num: "058", question: "Jak se projeví činný výkon u ideálního odporu (rezistoru) v obvodě střídavého proudu?", answer: "Přeměňuje se plně na teplo" },
+            { num: "059", question: "Použitím tzv. nulové diody na výstupu neřízeného jednopulzního usměrňovače s připojeným R-L spotřebičem se velikost střední hodnoty usměrněného napětí ……?", answer: "Zmenší se" },
+            { num: "060", question: "Jaké principy elektromotorů se nejčastěji uplatňují v drobných elektrických vozítkách jako elektrokola a elektrokoloběžky?", answer: "Malé synchronní točivé motory (stejnosměrné bezkartáčové motory – BLDC)" },
+            { num: "061", question: "Jak se nazývá napětí mezi nulovým vodičem a fázovým vodičem?", answer: "Fázové napětí" },
+            { num: "062", question: "Který ze zákonů vyjadřuje vztah mezi proudy vtékajícími do uzlu a proudy z uzlu vytékajícími?", answer: "1. Kirchhoffův zákon" },
+            { num: "063", question: "Který z uvedených ohřívačů bude pravděpodobně vyžadovat nejvyšší elektrický příkon?", answer: "Ten s nejmenším odporem (P = U²/R), nebo s nejvyšším proudem či napětím (P = UI)" },
+            { num: "064", question: "Doplňte větu: „Rezonanční kmitočet f0 (viz Thompsonův vztah) v sériovém střídavém obvodě s prvky R, L, C závisí na velikostech ……?“", answer: "Závisí na indukčnosti L a kapacitě C (ω0 = √(1/LC))" },
+            { num: "065", question: "Uveďte, jak velká je účinnost transformátoru při stavu naprázdno?", answer: "Nulová" },
+            { num: "066", question: "Kterým z následujících přístrojů můžeme v obvodě nízkého napětí bezpečně vypnout zkratový proud?", answer: "Jističem nebo tavnou pojistkou" },
+            { num: "067", question: "Jak se nazývá vodivost v plynných a kapalných látkách?", answer: "Iontová vodivost" },
+            { num: "068", question: "Coulombův zákon uvádí vztah o silových účincích hmoty v poli…", answer: "V elektrickém poli (mezi elektrickými bodovými náboji)" },
+            { num: "069", question: "Elektrické přístroje nízkého napětí se zpravidla dělí na:", answer: "Spínací, jistící, řídící a regulační, měřící, spojovací" },
+            { num: "070", question: "Kolik diod je zapojeno v dvojcestném jednofázovém neřízeném můstkovém usměrňovači (Graetzově můstku)?", answer: "4 diody" },
+            { num: "071", question: "Které z částic tvoří obal atomu?", answer: "Elektrony" },
+            { num: "072", question: "Moderní 3f transformátory velmi velkých výkonů, např. pro elektroenergetiku, mají zpravidla jmenovitou účinnost?", answer: "Velmi vysokou – zpravidla kolem 99 %" },
+            { num: "073", question: "IV. skupenství hmoty (plasma) je elektricky:", answer: "Vodivé" },
+            { num: "074", question: "K čemu slouží transformátor?", answer: "Ke změně velikosti střídavého napětí a proudu" },
+            { num: "075", question: "Z čeho se skládá jádro atomu?", answer: "Z protonů a neutronů (nukleonů)" },
+            { num: "076", question: "Který druh přenosu elektrického výkonu na větší vzdálenosti je z hlediska ztrát na vedení nejvýhodnější?", answer: "Vysokým (případně velmi vysokým) střídavým nebo stejnosměrným napětím" },
+            { num: "077", question: "Co je to elektrické napětí, uveďte jeho správnou definici?", answer: "Je to rozdíl elektrických potenciálů. Elektrické napětí je příčinou proudu v uzavřeném obvodě (jako elektrický tlak)." },
+            { num: "078", question: "Měřicí transformátor proudu měří proudy:", answer: "Velké střídavé proudy" },
+            { num: "079", question: "Stav rezonance v paralelním R, L, C střídavém obvodě je charakterizován základní podmínkou?", answer: "Induktivní a kapacitní reaktance (susceptance) se v obvodě vzájemně vyruší a obvod se z vnějšku chová jako čistý odpor" },
+            { num: "080", question: "Jaký je dohodnutý směr proudu spotřebičem ve stejnosměrných obvodech?", answer: "Od kladného (+) pólu k zápornému (−) pólu" },
+            { num: "081", question: "Závitová tavná pojistka pro nn se používá k jištění elektrických zařízení a elektrických vedení před účinky ……?", answer: "nadproudů – přetížení a zkratových proudů" },
+            { num: "082", question: "Účiník ve střídavém obvodu harmonického proudu lze určit ze vztahu:", answer: "cosφ = P / S" },
+            { num: "083", question: "Které tvrzení o velikosti indukční reaktance XL je pravdivé?", answer: "Induktivní reaktance XL (Ω) je zdánlivý odpor cívky ve střídavém obvodě a je přímo úměrná frekvenci a indukčnosti: XL = ωL" },
+            { num: "084", question: "Jak je definován vztah mezi fázovým a sdruženým napětím?", answer: "US = √3 Uf" },
+            { num: "085", question: "Jaká je velikost celkového proudu paralelním obvodem s ideálními prvky R, L, C při rezonanci, vzhledem k proudu mimo rezonanci?", answer: "V ideálním paralelním RLC obvodu je při rezonanci celkový proud menší než mimo rezonanci" },
+            { num: "086", question: "K jištění 3f asynchronních motorů nakrátko (3f AM) byste jako vhodnou charakteristiku použitého jističe použili vypínací charakteristiku ……?", answer: "Charakteristiku C nebo D" },
+            { num: "087", question: "Jak se mění odpor s rostoucí teplotou u měděných vodičů?", answer: "Roste" },
+            { num: "088", question: "Která značka odpovídá schématické značce usměrňovací diody?", answer: "Trojúhelník (anoda) směřující proti příčné čáře (katoda)" },
+            { num: "089", question: "Jak se vypočítá převod transformátoru K?", answer: "K = N1 / N2 = Ui1 / Ui2 = U1 / U2 = I2 / I1" },
+            { num: "090", question: "Měnič kmitočtu se používá zpravidla k (ke)?", answer: "Ke změně frekvence střídavého napětí / proudu (regulované pohony se střídavými motory asynchronními i synchronními)" },
+            { num: "091", question: "Ohmovou nepřímou metodou můžeme ve stejnosměrném obvodu určit?", answer: "Elektrický odpor" },
+            { num: "092", question: "Jak je definován elektrický proud v pevných látkách?", answer: "Uspořádaný (řízený) pohyb volných nosičů elektrického náboje" },
+            { num: "093", question: "Jak lze nejvýhodněji plynule řídit otáčky asynchronního motoru?", answer: "Frekvenčním měničem" },
+            { num: "094", question: "K výpočtu velikosti impedance el. spotřebiče nepřímou metodou (dosazením do Ohmova vztahu) musíme změřit u el. spotřebiče …..?", answer: "Napětí a proud" },
+            { num: "095", question: "Jak je definován elektrický proud?", answer: "Uspořádaný tok nábojů ve vodiči jedním směrem" },
+            { num: "096", question: "Perioda střídavé, periodické, harmonické veličiny je udávána zpravidla v ……?", answer: "sekundách (s)" },
+            { num: "097", question: "Střídavé periodické harmonické veličiny jsou popsány matematickými funkcemi ……?", answer: "goniometrickými (sinus a cosinus)" },
+            { num: "098", question: "Co je to vodič?", answer: "Látka s velkým množstvím volných nosičů elektrického náboje, která dobře vede elektrický proud" },
+            { num: "099", question: "Jak je definována velikost činného výkonu obecného spotřebiče v obvodu střídavého harmonického proudu?", answer: "P = Uf If cosφ" },
+            { num: "100", question: "Která z níže uvedených jednotek je jednotkou jalového výkonu indukčního charakteru?", answer: "var" },
+            { num: "101", question: "Jaké generátory se využívají pro výrobu elektřiny ve velkých elektrárnách?", answer: "Trojfázové synchronní generátory" },
+            { num: "102", question: "Které tvrzení o velikosti kapacitní reaktance XC je pravdivé?", answer: "Kapacitní reaktance XC (Ω) je zdánlivý odpor kondenzátoru ve střídavém obvodě a je nepřímo úměrná frekvenci a kapacitě: XC = 1 / ωC" },
+            { num: "103", question: "Jaká frekvence se používá ve veřejné distribuční síti?", answer: "50 Hz" },
+            { num: "104", question: "Platí-li pro linkové proudy v trojfázovém obvodu, že I1 + I2 + I3 = 0, může být spojení 3f zdroje s 3f spotřebičem minimálně …..?", answer: "tři vodiče" },
+            { num: "105", question: "Co tvoří vazbu mezi primárním a sekundárním obvodem transformátoru?", answer: "Společný magnetický tok (magnetické pole) v magnetickém obvodu (jádře)" },
+            { num: "106", question: "Jaký obvod představuje veřejná distribuční síť?", answer: "Trojfázový střídavý obvod (soustava)" },
+            { num: "107", question: "V sepnuté poloze je elektromagnetický stykač nn udržován silou?", answer: "Elektromagnetickou silou cívky (přítažnou silou magnetického obvodu)" },
+            { num: "108", question: "Jističe jistí zpravidla před účinky?", answer: "nadproudů – přetížení a zkratu" },
+            { num: "109", question: "V třífázové soustavě nn typu TN-S má ochranný vodič PE následující funkci:", answer: "ochranný vodič" },
+            { num: "110", question: "Co je komutátor a k čemu slouží?", answer: "Mechanický přepínač na rotoru stejnosměrného stroje. U generátoru usměrňuje střídavé napětí indukované do rotoru; u motoru mění směr proudu v kotvě tak, aby se rotor otáčel jedním směrem." },
+            { num: "111", question: "Jak se projeví činný výkon u ideální cívky (induktoru) ve střídavém obvodu?", answer: "Střední hodnota činného výkonu je nulová (P = 0) – energii střídavě ukládá do magnetického pole a vrací zpět do zdroje" },
+            { num: "112", question: "Které z uvedených zapojení usměrňovačů se nejčastěji používá v silnoproudé elektronice?", answer: "Trojfázové usměrňovače" },
+            { num: "113", question: "U transformátorů velmi velkých výkonů je poměr napětí primárního k sekundárnímu U1 / U2 v přímém poměru k (ke)?", answer: "Poměru počtu závitů" },
+            { num: "114", question: "Jakou velikost má impedance nakrátko výkonového transformátoru ve stavu nakrátko?", answer: "Je dána impedancí nakrátko Zk, je malá, řádově v jednotkách až desítkách procent jmenovité impedance (4 % až 14 %)" },
+            { num: "115", question: "Jakých nejvyšších otáček může (limitně) dosáhnout asynchronní motor při kmitočtu 50 Hz?", answer: "3000 ot/min" },
+            { num: "116", question: "Jakou práci vykoná elektrický výkon stejnosměrného proudu v čistě odporovém spotřebiči za určitou dobu?", answer: "W = P t = U I t" },
+            { num: "117", question: "Použitím filtračního kondenzátoru na výstupu usměrňovače se střední hodnota napětí U2AV vzhledem k hodnotě před filtrací ……?", answer: "Zvýší se" },
+            { num: "118", question: "Efektivní hodnota střídavé harmonické veličiny, např. elektrického proudu, je určena vztahem ……?", answer: "Ief = Im / √2 = √(1/T ∫₀ᵀ i²(t) dt)" },
+            { num: "119", question: "Jak vznikne polovodič typu P?", answer: "Přidáním 3mocné příměsi (akceptoru – bór, indium…) do krystalu křemíku, čímž vznikne kladná díra" },
+            { num: "120", question: "U transformátorů velmi velkých výkonů je poměr proudů vinutí primárního k sekundárnímu I1 / I2 v přímém poměru k (ke)?", answer: "Převrácenému poměru počtu závitů" },
+            { num: "121", question: "Který z následujících elektrických strojů využívá točivého magnetického pole?", answer: "Asynchronní motor (nebo synchronní motor, případně točivý elektrický stroj)" },
+            { num: "122", question: "Proudy provozní, nejvýše však jmenovité, můžeme zpravidla bezpečně vypnout?", answer: "Odpínačem nebo spínačem / vypínačem (nebo stykačem / jističem)" },
+            { num: "123", question: "V obvodě střídavého harmonického proudu je na ideálním kondenzátoru (kapacitoru) fázový posuv proudu vůči napětí:", answer: "Proud na ideálním kondenzátoru předbíhá napětí o 90 stupňů" },
+            { num: "124", question: "Jak se nazývá vodivost v látkách pevného skupenství?", answer: "elektronová" },
+            { num: "125", question: "Jakou mezinárodní písmennou zkratkou se označuje stejnosměrný proud?", answer: "DC (Direct Current)" },
+            { num: "126", question: "Při chodu transformátoru nakrátko jsou jeho výkonové ztráty dány ΔPk především:", answer: "Jouleovými ztrátami ve vinutích (ΔPk ≈ ΔPCu)" },
+            { num: "127", question: "Na čem závisí elektrická vodivost pevné látky?", answer: "Na koncentraci a pohyblivosti volných nosičů náboje (a tím i na teplotě, chemickém složení / příměsích a krystalové struktuře látky)" },
+            { num: "128", question: "Jaká je velikost celkového proudu sériovým obvodem s ideálními prvky R, L, C při rezonanci, vzhledem k proudu mimo rezonanci?", answer: "V ideálním sériovém RLC obvodu je při rezonanci celkový proud větší než mimo rezonanci" },
+            { num: "130", question: "Kolik vinutí má nejčastěji jednofázový transformátor?", answer: "Dvě vinutí" },
+            { num: "131", question: "Ampérovo pravidlo pravé ruky udává vztah mezi:", answer: "Mezi směrem elektrického proudu (palec) a směrem siločar / indukčních čar magnetického pole (prsty)" },
+            { num: "132", question: "Jak vznikne polovodič typu N?", answer: "Přidáním 5mocné příměsi (donoru – antimon, fosfor, arsen…) do krystalu křemíku, čímž vznikne volný elektron" },
+            { num: "133", question: "V obvodě střídavého harmonického proudu je na ideální cívce (induktoru) fázový posuv proudu vůči napětí:", answer: "Proud na ideální cívce zaostává za napětím o 90 stupňů" },
+            { num: "134", question: "Který z uvedených vzorců je pro výpočet odporu?", answer: "R = ρ (l / S)" },
+            { num: "135", question: "Polovodičová usměrňovací dioda má ……?", answer: "Jednosměrnou vodivost" },
+            { num: "136", question: "Uveďte, která kombinace vztahů pro výpočet jednofázového činného výkonu střídavého harmonického proudu je správná?", answer: "P = U I cosφ" },
+            { num: "137", question: "Kolik vinutí má nejčastěji trojfázový transformátor?", answer: "Šest vinutí" },
+            { num: "138", question: "Který ze zákonů vyjadřuje vztah mezi odporem, napětím a proudem?", answer: "Ohmův zákon (U = R I)" },
+            { num: "139", question: "V jakém poměru je činný a jalový výkon na ideální cívce (induktoru) v obvodu harmonického proudu?", answer: "Na ideální cívce je činný výkon nulový (P = 0) a jalový výkon je nenulový" },
+            { num: "140", question: "Jaká součástka se nejčastěji používá k vyfiltrování usměrněného napětí u neřízených usměrňovačů?", answer: "Kondenzátor" },
+            { num: "141", question: "Jaké elektrody má tyristor?", answer: "Tři elektrody: anodu (A), katodu (K) a řídicí elektrodu (G – gate)" },
+            { num: "142", question: "U jakých materiálů lze použít přímý odporový ohřev?", answer: "U elektricky vodivých materiálů (zejména kovů a dalších vodivých těles, kterými může přímo protékat elektrický proud a zahřívat je Jouleovým teplem)" }
+        ];
+
+        let cards = [...originalCards];
+        let currentIndex = 0;
+
+        const cardElement = document.getElementById('flashcard');
+        const sceneElement = document.getElementById('scene');
+        const questionText = document.getElementById('question-text');
+        const answerText = document.getElementById('answer-text');
+        const qNumFront = document.getElementById('q-num-front');
+        const qNumBack = document.getElementById('q-num-back');
+        const progressText = document.getElementById('progress');
+        const jumpInput = document.getElementById('jump-input');
+
+        let touchStartX = 0;
+        let swiped = false;
+
+        function updateCard() {
+            cardElement.classList.remove('is-flipped');
+            setTimeout(() => {
+                const current = cards[currentIndex];
+                questionText.textContent = current.question;
+                answerText.textContent = current.answer;
+                qNumFront.textContent = `Otázka #${current.num}`;
+                qNumBack.textContent = `Odpověď #${current.num}`;
+                progressText.textContent = `Karta ${currentIndex + 1} z ${cards.length}`;
+            }, 150);
+        }
+
+        function flipCard() {
+            if (swiped) {
+                swiped = false;
+                return;
+            }
+            cardElement.classList.toggle('is-flipped');
+        }
+
+        function nextCard() {
+            currentIndex = (currentIndex + 1) % cards.length;
+            updateCard();
+        }
+
+        function prevCard() {
+            currentIndex = (currentIndex - 1 + cards.length) % cards.length;
+            updateCard();
+        }
+
+        function shuffleCards() {
+            for (let i = cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cards[i], cards[j]] = [cards[j], cards[i]];
+            }
+            currentIndex = 0;
+            updateCard();
+        }
+
+        function resetOrder() {
+            cards = [...originalCards];
+            currentIndex = 0;
+            updateCard();
+        }
+
+        function jumpToCard() {
+            const val = parseInt(jumpInput.value, 10);
+            if (!isNaN(val) && val >= 1 && val <= cards.length) {
+                currentIndex = val - 1;
+                updateCard();
+                jumpInput.value = '';
+            }
+        }
+
+        jumpInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                jumpToCard();
+            }
+        });
+
+        sceneElement.addEventListener('touchstart', (e) => {
+            touchStartX = e.changedTouches[0].screenX;
+            swiped = false;
+        }, { passive: true });
+
+        sceneElement.addEventListener('touchend', (e) => {
+            const touchEndX = e.changedTouches[0].screenX;
+            const diffX = touchEndX - touchStartX;
+            if (Math.abs(diffX) > 50) {
+                swiped = true;
+                if (diffX < 0) {
+                    nextCard();
+                } else {
+                    prevCard();
+                }
+            }
+        }, { passive: true });
+
+        document.addEventListener('keydown', (e) => {
+            if (document.activeElement === jumpInput) return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                flipCard();
+            } else if (e.code === 'ArrowRight') {
+                nextCard();
+            } else if (e.code === 'ArrowLeft') {
+                prevCard();
+            }
+        });
+
+        updateCard();
+    </script>
+
+</body>
+</html>
